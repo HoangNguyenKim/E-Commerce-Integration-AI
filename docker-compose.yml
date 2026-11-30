@@ -1,0 +1,47 @@
+services:
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vyfood}
+      POSTGRES_USER: ${POSTGRES_USER:-vyfood}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vyfood} -d ${POSTGRES_DB:-vyfood}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [application]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vyfood}:${POSTGRES_PASSWORD:-change-this-local-password}@database:5432/${POSTGRES_DB:-vyfood}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret-before-deployment}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [application]
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - backend
+    networks: [application]
+
+volumes:
+  database_data:
+
+networks:
+  application:
+    driver: bridge
